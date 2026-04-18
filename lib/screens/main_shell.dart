@@ -14,54 +14,51 @@ class MainShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(paletteProvider);
     final tab = ref.watch(activeTabProvider);
+    final bottom = MediaQuery.of(context).padding.bottom;
+    final navHeight = 80.0 + (bottom > 0 ? bottom : 16);
 
-    return Scaffold(
-      backgroundColor: p.bg,
-      body: Stack(
-        children: [
-          // Status bar color match
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: MediaQuery.of(context).padding.top,
-            child: Container(color: p.bg),
-          ),
-
-          // Screen content
-          Positioned.fill(
-            child: SafeArea(
-              bottom: false,
-              child: IndexedStack(
-                index: tab,
-                children: [
-                  HomeScreen(
-                    onGotoTx: () => ref.read(activeTabProvider.notifier).state = 1,
-                    onGotoMembers: () => ref.read(activeTabProvider.notifier).state = 2,
-                  ),
-                  const TransactionsScreen(),
-                  const MembersScreen(),
-                ],
+    return Stack(
+      children: [
+        // Screen content — scrolls behind the tab bar
+        Positioned.fill(
+          child: IndexedStack(
+            index: tab,
+            children: [
+              HomeScreen(
+                onGotoTx: () => ref.read(activeTabProvider.notifier).state = 1,
+                onGotoMembers: () => ref.read(activeTabProvider.notifier).state = 2,
               ),
-            ),
+              const TransactionsScreen(),
+              const MembersScreen(),
+            ],
           ),
+        ),
 
-          // Always-visible tab bar + FAB
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: _BottomNav(palette: p),
-          ),
-        ],
-      ),
+        // Tab bar — anchored to bottom
+        Positioned(
+          bottom: 0,
+          left: 0,
+          right: 0,
+          height: navHeight,
+          child: _TabBar(palette: p),
+        ),
+
+        // Floating + button — lives in the outer Stack so it's always hittable
+        Positioned(
+          right: 22,
+          bottom: navHeight - 4,
+          child: _FabButton(palette: p),
+        ),
+      ],
     );
   }
 }
 
-class _BottomNav extends ConsumerWidget {
+// ── Tab bar ───────────────────────────────────────────────────────────────────
+
+class _TabBar extends ConsumerWidget {
   final AppPalette palette;
-  const _BottomNav({required this.palette});
+  const _TabBar({required this.palette});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,132 +66,117 @@ class _BottomNav extends ConsumerWidget {
     final tab = ref.watch(activeTabProvider);
     final bottom = MediaQuery.of(context).padding.bottom;
 
-    final tabs = [
-      _TabItem(
-        id: 0,
-        label: 'Pool',
-        icon: Icons.blur_circular_rounded,
-        activeIcon: Icons.blur_circular_rounded,
-      ),
-      _TabItem(
-        id: 1,
-        label: 'Ledger',
-        icon: Icons.receipt_long_outlined,
-        activeIcon: Icons.receipt_long_rounded,
-      ),
-      _TabItem(
-        id: 2,
-        label: 'Balances',
-        icon: Icons.group_outlined,
-        activeIcon: Icons.group_rounded,
-      ),
+    const tabs = [
+      _TabItem(id: 0, label: 'Pool',     icon: Icons.blur_circular_outlined,  activeIcon: Icons.blur_circular_rounded),
+      _TabItem(id: 1, label: 'Ledger',   icon: Icons.receipt_long_outlined,    activeIcon: Icons.receipt_long_rounded),
+      _TabItem(id: 2, label: 'Balances', icon: Icons.group_outlined,           activeIcon: Icons.group_rounded),
     ];
 
-    return Container(
-      padding: EdgeInsets.only(bottom: bottom > 0 ? bottom : 16),
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.topRight,
-        children: [
-          // Tab bar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              decoration: BoxDecoration(
-                color: p.card,
-                border: Border.all(color: p.line),
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottom > 0 ? bottom : 16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        decoration: BoxDecoration(
+          color: p.card,
+          border: Border.all(color: p.line),
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Row(
+          children: tabs.map((t) {
+            final active = tab == t.id;
+            return Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => ref.read(activeTabProvider.notifier).state = t.id,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    color: active ? p.ink : Colors.transparent,
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                ],
-              ),
-              child: Row(
-                children: tabs.map((t) {
-                  final active = tab == t.id;
-                  return Expanded(
-                    child: GestureDetector(
-                      onTap: () => ref.read(activeTabProvider.notifier).state = t.id,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        decoration: BoxDecoration(
-                          color: active ? p.ink : Colors.transparent,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              active ? t.activeIcon : t.icon,
-                              color: active ? p.bg : p.inkSoft,
-                              size: 20,
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              t.label.toUpperCase(),
-                              style: mono(
-                                size: 9,
-                                weight: FontWeight.w600,
-                                color: active ? p.bg : p.inkSoft,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                          ],
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        active ? t.activeIcon : t.icon,
+                        color: active ? p.bg : p.inkSoft,
+                        size: 20,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        t.label.toUpperCase(),
+                        style: mono(
+                          size: 9,
+                          weight: FontWeight.w600,
+                          color: active ? p.bg : p.inkSoft,
+                          letterSpacing: 0.5,
                         ),
                       ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-          ),
-
-          // Floating + button
-          Positioned(
-            right: 22,
-            top: -68,
-            child: GestureDetector(
-              onTap: () {
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (_) => const AddExpenseSheet(),
-                );
-              },
-              child: Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: p.primary,
-                  boxShadow: [
-                    BoxShadow(
-                      color: p.primary.withValues(alpha: 0.4),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
               ),
-            ),
-          ),
-        ],
+            );
+          }).toList(),
+        ),
       ),
     );
   }
 }
+
+// ── FAB ───────────────────────────────────────────────────────────────────────
+
+class _FabButton extends StatelessWidget {
+  final AppPalette palette;
+  const _FabButton({required this.palette});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => const AddExpenseSheet(),
+        );
+      },
+      child: Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: p.primary,
+          boxShadow: [
+            BoxShadow(
+              color: p.primary.withValues(alpha: 0.4),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.15),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+      ),
+    );
+  }
+}
+
+// ── Tab item data ─────────────────────────────────────────────────────────────
 
 class _TabItem {
   final int id;
